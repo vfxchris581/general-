@@ -1,0 +1,122 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+  GO_VERSION: '1.26.x'
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build streaming engine and run its Go tests
+        run: node sidecar/build.mjs --test linux-x64
+      - name: Bundle app
+        run: npm run build
+
+  mac:
+    name: macOS DMG (Apple Silicon + Intel)
+    needs: test
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - run: npm ci
+      - name: Build streaming engine
+        run: node sidecar/build.mjs mac-arm64 mac-x64
+      - name: Package
+        run: npm run build && npx electron-builder --mac --arm64 --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify the bundled engine runs
+        run: |
+          APP="dist/mac-arm64/Wyze Desktop Monitor.app"
+          ls -la "$APP/Contents/Resources/sidecar"
+          "$APP/Contents/Resources/sidecar/wyze-core" -version
+          codesign --verify --deep --strict --verbose=2 "$APP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer (x64)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - run: npm ci
+      - name: Build streaming engine
+        run: node sidecar/build.mjs win-x64
+      - name: Package
+        run: npm run build && npx electron-builder --win --x64 --publish never
+      - name: Verify the bundled engine runs
+        shell: pwsh
+        run: |
+          Get-ChildItem dist/win-unpacked/resources/sidecar
+          & "dist/win-unpacked/resources/sidecar/wyze-core.exe" -version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/macos-dmg/*.dmg
+            artifacts/windows-installer/*.exe
+          generate_release_notes: true

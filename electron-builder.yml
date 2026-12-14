@@ -1,0 +1,53 @@
+appId: com.vfxchris581.wyzedesktopmonitor
+productName: Wyze Desktop Monitor
+copyright: Copyright © 2026 vfxchris581
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  # The streaming sidecar for the exact OS/architecture being packaged.
+  - from: resources/sidecar/${os}-${arch}
+    to: sidecar
+  - from: resources/licenses
+    to: licenses
+asar: true
+
+mac:
+  category: public.app-category.utilities
+  icon: build/icon.png
+  # "-" = ad-hoc signature, so Apple Silicon runs the app without a paid
+  # Developer ID. Set CSC_LINK/CSC_KEY_PASSWORD (and remove this line) to sign
+  # with a real Developer ID certificate.
+  identity: "-"
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: Wyze Desktop Monitor uses the microphone only when you hold the Talk button to speak through a camera.
+    NSLocalNetworkUsageDescription: Wyze Desktop Monitor connects directly to your Wyze cameras on your local network to stream live video.
+  target:
+    - target: dmg
+dmg:
+  artifactName: Wyze-Desktop-Monitor-${version}-mac-${arch}.${ext}
+  writeUpdateInfo: false
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+nsis:
+  artifactName: Wyze-Desktop-Monitor-Setup-${version}-win-${arch}.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  differentialPackage: false
+
+linux:
+  target: dir
+  icon: build/icon.png
+
+publish: null
