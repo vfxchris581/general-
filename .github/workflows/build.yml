@@ -43,7 +43,8 @@ jobs:
   mac:
     name: macOS DMG (Apple Silicon + Intel)
     needs: test
-    runs-on: macos-15
+    # Intel runner: arm64 macOS runners often queue for a long time. Both DMGs are built here.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -63,13 +64,16 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Verify the bundled engine runs
         run: |
-          APP="dist/mac-arm64/Wyze Desktop Monitor.app"
+          APP="dist/mac/Wyze Desktop Monitor.app"
           ls -la "$APP/Contents/Resources/sidecar"
           "$APP/Contents/Resources/sidecar/wyze-core" -version
           codesign --verify --deep --strict --verbose=2 "$APP"
+          ARM="dist/mac-arm64/Wyze Desktop Monitor.app"
+          codesign --verify --deep --strict --verbose=2 "$ARM"
+          file "$ARM/Contents/Resources/sidecar/wyze-core" | grep -q arm64
       - name: Launch the packaged app and check the engine starts
         run: |
-          APP="dist/mac-arm64/Wyze Desktop Monitor.app"
+          APP="dist/mac/Wyze Desktop Monitor.app"
           LOG="$HOME/Library/Application Support/Wyze Desktop Monitor/logs/wyze-desktop.log"
           "$APP/Contents/MacOS/Wyze Desktop Monitor" &
           PID=$!
