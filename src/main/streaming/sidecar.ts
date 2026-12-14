@@ -145,6 +145,7 @@ export class Sidecar extends EventEmitter {
       proc.kill()
       return
     }
+    log.info(`engine running on 127.0.0.1:${this.apiPort}`)
     this.setStatus('running')
     this.emit('ready')
     if (this.healthyTimer) clearTimeout(this.healthyTimer)

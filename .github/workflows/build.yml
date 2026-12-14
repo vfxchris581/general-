@@ -67,6 +67,19 @@ jobs:
           ls -la "$APP/Contents/Resources/sidecar"
           "$APP/Contents/Resources/sidecar/wyze-core" -version
           codesign --verify --deep --strict --verbose=2 "$APP"
+      - name: Launch the packaged app and check the engine starts
+        run: |
+          APP="dist/mac-arm64/Wyze Desktop Monitor.app"
+          LOG="$HOME/Library/Application Support/Wyze Desktop Monitor/logs/wyze-desktop.log"
+          "$APP/Contents/MacOS/Wyze Desktop Monitor" &
+          PID=$!
+          for i in $(seq 1 30); do grep -q "engine running" "$LOG" 2>/dev/null && break; sleep 1; done
+          cat "$LOG"
+          kill -0 $PID   # app still alive
+          grep -q "engine running" "$LOG"
+          pgrep -f "Resources/sidecar/wyze-core"
+          kill $PID; sleep 3
+          ! pgrep -f "Resources/sidecar/wyze-core"   # engine stopped with the app
       - uses: actions/upload-artifact@v5
         with:
           name: macos-dmg
@@ -97,6 +110,16 @@ jobs:
         run: |
           Get-ChildItem dist/win-unpacked/resources/sidecar
           & "dist/win-unpacked/resources/sidecar/wyze-core.exe" -version
+      - name: Launch the packaged app and check the engine starts
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:APPDATA "Wyze Desktop Monitor\logs\wyze-desktop.log"
+          $app = Start-Process -FilePath "dist/win-unpacked/Wyze Desktop Monitor.exe" -PassThru
+          for ($i = 0; $i -lt 30; $i++) { if ((Test-Path $log) -and (Select-String -Path $log -Pattern "engine running" -Quiet)) { break }; Start-Sleep 1 }
+          Get-Content $log
+          if (-not (Select-String -Path $log -Pattern "engine running" -Quiet)) { throw "engine did not start" }
+          if (-not (Get-Process -Name "wyze-core" -ErrorAction SilentlyContinue)) { throw "engine process not found" }
+          Stop-Process -Id $app.Id -Force
       - uses: actions/upload-artifact@v5
         with:
           name: windows-installer
