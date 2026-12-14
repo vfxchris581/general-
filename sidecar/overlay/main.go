@@ -6,6 +6,9 @@
 package main
 
 import (
+	"io"
+	"os"
+
 	"github.com/AlexxIT/go2rtc/internal/api"
 	"github.com/AlexxIT/go2rtc/internal/api/ws"
 	"github.com/AlexxIT/go2rtc/internal/app"
@@ -19,6 +22,16 @@ import (
 
 func main() {
 	app.Version = "1.10.0-wyzecore"
+
+	// When launched by the desktop app, stdin is a pipe from the parent process.
+	// If the app exits or crashes the pipe closes, and the engine exits with it,
+	// so camera sessions are never left running in the background.
+	if os.Getenv("WYZE_CORE_EXIT_WITH_PARENT") == "1" {
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			os.Exit(0)
+		}()
+	}
 
 	app.Init()     // config and logs
 	api.Init()     // HTTP API (must come before other modules)

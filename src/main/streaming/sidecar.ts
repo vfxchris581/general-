@@ -128,7 +128,12 @@ export class Sidecar extends EventEmitter {
     const config = buildSidecarConfig({ apiPort: this.apiPort, webrtcPort: this.webrtcPort, username: this.username, password: this.password })
     writeFileSync(this.configFile, JSON.stringify(config), { mode: 0o600 })
 
-    const proc = spawn(this.binary, ['-config', this.configFile], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const proc = spawn(this.binary, ['-config', this.configFile], {
+      // stdin stays open as a lifeline: the engine exits when this process goes away.
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, WYZE_CORE_EXIT_WITH_PARENT: '1' },
+      windowsHide: true
+    })
     this.proc = proc
     const onLine = (buf: Buffer) => {
       for (const line of buf.toString().split(/\r?\n/)) if (line.trim()) log.debug(redactString(line))

@@ -120,6 +120,8 @@ jobs:
           if (-not (Select-String -Path $log -Pattern "engine running" -Quiet)) { throw "engine did not start" }
           if (-not (Get-Process -Name "wyze-core" -ErrorAction SilentlyContinue)) { throw "engine process not found" }
           Stop-Process -Id $app.Id -Force
+          Start-Sleep 3
+          if (Get-Process -Name "wyze-core" -ErrorAction SilentlyContinue) { throw "engine kept running after the app was killed" }
       - uses: actions/upload-artifact@v5
         with:
           name: windows-installer

@@ -90,3 +90,17 @@ describe.skipIf(!available)('wyze-core engine (integration)', () => {
     expect(engine.status.restarts).toBe(1)
   }, 30_000)
 })
+
+describe.skipIf(!available || process.platform === 'win32')('wyze-core lifeline', () => {
+  it('exits when its parent closes the stdin pipe', async () => {
+    const { spawn } = await import('node:child_process')
+    const proc = spawn(binary, ['-config', '{"api":{"listen":"127.0.0.1:0"}}'], {
+      stdio: ['pipe', 'ignore', 'ignore'],
+      env: { ...process.env, WYZE_CORE_EXIT_WITH_PARENT: '1' }
+    })
+    await new Promise((r) => setTimeout(r, 1000))
+    const exited = new Promise<number | null>((r) => proc.once('exit', (code) => r(code)))
+    proc.stdin?.end()
+    expect(await exited).toBe(0)
+  }, 15_000)
+})
